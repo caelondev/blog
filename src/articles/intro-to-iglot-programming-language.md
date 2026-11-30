@@ -28,6 +28,7 @@ i'll explain why it exists first, then we'll get to the code.
    - [if / else](#if--else)
    - [loops](#loops)
    - [break and return are expressions](#break-and-return-are-expressions)
+   - [block expressions and prop](#block-expressions-and-prop)
 8. [functions](#functions)
    - [declaring](#declaring)
    - [returning](#returning)
@@ -86,6 +87,8 @@ four things in those few lines are worth slowing down for.
 **`void` is a return type.** `main` returns nothing, so it says so.
 
 **`println#` ends with a `#`.** that marks a built-in, a function the compiler provides, so you can tell what's yours from what's the compiler's. also notice the argument is wrapped in braces: `{ "Hello, World!" }`. `println#` and `print#` take any number of values, and the braces hand them over as a group. more on braces in the arrays section.
+
+one more rule: the entry module is always named `main`, and it has to define a `main` function. leave it out and the compiler stops you with an error. other modules don't need one, since nothing runs them directly.
 
 ## comments
 
@@ -174,6 +177,20 @@ fn main() void: {
 }
 ```
 
+one thing you might not expect. an integer literal turns into a `float` or `double` if that's what the compiler wants there. you don't have to write `0.0`:
+
+```iglot
+module main;
+
+fn main() void: {
+  x :: double = 0;       -- 0.0
+  y :: float = 3;        -- 3.0
+  println#({ x == 0 });  -- true, the 0 becomes a double
+}
+```
+
+only literals do this. there are no implicit casts between variables, so an `int` variable never turns into a `double` on its own. that's on purpose. a literal has no type until the context gives it one. a variable already has one.
+
 ### arithmetic
 
 ```iglot
@@ -201,6 +218,20 @@ fn main() void: {
   1 != 1;   -- not equal to
 }
 ```
+
+both sides of an operator have to be the same type. that goes for the arithmetic ones too, not just comparisons. the only exceptions are comparing against `null` and `or_else`, which have their own rules.
+
+```iglot
+module main;
+
+fn main() void: {
+  y :: double = 1.5;
+  y == 0;   -- ok, the literal becomes a double
+  0 == y;   -- error: int and double
+}
+```
+
+yeah, the second one looks like it should work if the first one does. it doesn't, because a literal gets its type from the other side and the compiler reads left to right. in `y == 0` it already knows `y` is a `double` by the time it sees the `0`. in `0 == y` it sees the `0` first with nothing to go on, so it's an `int`, and then it runs into a `double`. put the literal on the right and move on.
 
 ### logical
 
@@ -310,9 +341,11 @@ fn main() void: {
 }
 ```
 
+`continue` is one too. it jumps to the next iteration of the loop.
+
 the placement rules still apply:
 
-- `break` is only allowed inside a loop.
+- `break` and `continue` are only allowed inside a loop.
 - `return` is only allowed inside a function.
 
 a few things follow from this:
@@ -337,7 +370,117 @@ fn main() void: {
 }
 ```
 
-because they're expressions, `break` and `return` also work as the right side of [`or_else`](#bailing-out-with-or_else).
+because they're expressions, `break`, `continue`, and `return` also work as the right side of [`or_else`](#bailing-out-with-or_else).
+
+### block expressions and prop
+
+everything so far has been one expression, like `1 + 1` or a call. sometimes you want to run a few statements, branch around, and end up with a single value. that's a block expression.
+
+you name the block with `|label|` and hand a value out of it with `prop |label| value;`:
+
+```iglot
+module main;
+
+fn pick(x :: int) int: {
+  return |a|: {
+    if x == 0: prop |a| 1;
+    prop |a| 2;
+  };
+}
+
+fn main() void: {
+  println#({ pick(0) });   -- 1
+  println#({ pick(3) });   -- 2
+}
+```
+
+the block is labeled `a`, and `prop |a| 1` means "the value of `a` is 1, we're done". the block is a value, so you can just `return` it. if `x` is `0` the first `prop` fires and the block ends with 1. if not, it falls through to the second one and ends with 2.
+
+`prop` is an expression of type `noreturn`, same as `return`, `break` and `continue`. it jumps to the end of the block, so anything after it on that path never runs. it never gives you a value of its own, so it works anywhere a leaving expression does.
+
+#### nesting
+
+blocks nest, and `prop` can target any label around it, not just the closest one. that's the whole reason labels exist:
+
+```iglot
+module main;
+
+fn nested(x :: int) int: {
+  return |outer|: {
+    v ::= |inner|: {
+      if x == 0: prop |outer| 7;   -- leaves both blocks
+      prop |inner| 1;
+    };
+    prop |outer| v + 99;
+  };
+}
+
+fn main() void: {
+  println#({ nested(0) });   -- 7
+  println#({ nested(3) });   -- 100
+}
+```
+
+`prop |inner| 1` only ends the inner block, so `v` is 1 and the outer block keeps going. `prop |outer| 7` skips right past the inner block and ends the outer one. `v` never gets assigned.
+
+#### prop with or_else
+
+since `prop` is `noreturn`, it can be the right side of [`or_else`](#bailing-out-with-or_else). a `null` ends the block with a fallback right there, and after that line the variable is a plain non-nullable type:
+
+```iglot
+module main;
+
+fn sum_or_default(a :: string, b :: string) int: {
+  return |r|: {
+    x ::= parse_to_int#(a) or_else prop |r| -1;   -- a isn't a number
+    y ::= parse_to_int#(b) or_else prop |r| -1;   -- b isn't a number
+    prop |r| x + y;
+  };
+}
+
+fn main() void: {
+  println#({ sum_or_default("1", "2") });     -- 3
+  println#({ sum_or_default("1", "nope") });  -- -1
+  println#({ sum_or_default("nope", "2") });  -- -1
+}
+```
+
+same idea as `or_else return`, except it only leaves the block, not the whole function. the fallback becomes the block's value, and nothing after it has to deal with `null`.
+
+#### prop with loops
+
+a loop with no `break` can only be left some other way. if that way is a `prop`, you get a retry loop:
+
+```iglot
+module main;
+
+fn ask_age() int: {
+  return |age|: {
+    loop: {
+      n ::= parse_to_int#(prompt#("age: ")) or_else continue;
+      if n < 0: continue;
+      prop |age| n;
+    }
+  };
+}
+
+fn main() void: {
+  println#({ "age:", ask_age() });
+}
+```
+
+bad input hits `continue` and asks again. a good number hits `prop` and the block ends with it. there's no `break` in there, so `prop` is the only exit, which is what the block needs to count as yielding.
+
+#### the rules
+
+- **every path must yield or leave.** each path through the body has to end in `prop`, `return`, `break` or `continue`. if one can reach the closing brace without any of those, you get `block expression can reach its end without yielding a value`.
+- **a block has to yield its own value.** a block that never does `prop |its_own_label|` has nothing to give, so you get `block expression never yields a value`. a `prop` to an outer label doesn't count, that value belongs to the outer block.
+- **the type comes from context.** if there's an expected type (a `return` in a function, a typed declaration), that's the block's type. otherwise it takes the type of its first `prop`, and every later `prop` has to match.
+- **literals adopt the expected type.** in a `double` or `?double` block, `prop |a| 0;` yields a `double`, same as the literal rule from earlier.
+- **`prop` only leaves the block.** unlike `return`, it doesn't exit the function.
+- **labels are unique.** a block can't reuse the label of a block it's inside.
+- **`prop` needs a block.** using it outside one, or with a label that doesn't exist, is an error.
+- **`prop` can't carry `void`.** it has to hand out an actual value.
 
 ## functions
 
@@ -756,7 +899,9 @@ fn main() void: {
 
 after the `or_else`, `n` is a plain `int`, because the only way past that line is a non-null value.
 
-that's the nullable story. `?` to allow it, `!= null` or `or_else` to deal with it, `.?` to unwrap it when you're sure.
+`return` and `break` aren't the only ways out. `continue` works, and so does [`prop`](#block-expressions-and-prop), which leaves a block with a value. a right side that leaves is always fine, whatever the left side's type is. only a right side that actually produces a value has to match.
+
+so that's nullables. `?` lets a type be `null`, `!= null` or `or_else` deals with it, and `.?` unwraps it when you're sure it isn't.
 
 ## built-ins
 
@@ -871,4 +1016,4 @@ if you hit a bug or something in the compiler errors confuses you, open an issue
 
 thanks for reading, and have fun breaking it.
 
-(P.S. i'll try to keep updating this post everytime theres a new iglot update :3)
+> (P.S. i'll try to keep updating this post everytime theres a new iglot update :3)
