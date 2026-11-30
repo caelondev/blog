@@ -1,3 +1,4 @@
+
 import { Link, useParams } from "react-router-dom";
 import { useState, useRef, useEffect, Fragment } from "react";
 import { MDXProvider } from "@mdx-js/react";
@@ -59,17 +60,25 @@ const components = {
           {...props}
           onClick={(e) => {
             e.preventDefault();
+
+            const id = decodeURIComponent(href.slice(1));
             document
-              .getElementById(decodeURIComponent(href.slice(1)))
+              .getElementById(id)
               ?.scrollIntoView({ behavior: "smooth" });
-            history.replaceState(null, "", href);
+
+            history.pushState(null, "", href);
           }}
         >
           {children}
         </a>
       );
     }
-    return <a href={href} {...props}>{children}</a>;
+
+    return (
+      <a href={href} {...props}>
+        {children}
+      </a>
+    );
   },
 };
 
@@ -86,9 +95,11 @@ function PostMetadata({
   return (
     <div className={styles.postMeta}>
       <h1 className={styles.postTitle}>{title}</h1>
+
       <div className={styles.metaRow}>
         <ViewPost slug={slug} />
         <time className={styles.metaDate}>{date}</time>
+
         {tags.length > 0 && (
           <span className={styles.metaTags}>
             {tags.map((tag) => (
@@ -99,10 +110,13 @@ function PostMetadata({
           </span>
         )}
       </div>
+
       {excerpt && <p className={styles.excerpt}>{excerpt}</p>}
+
       <button className={styles.commentsBtn} onClick={onJumpToComments}>
         &#9660; jump to comments
       </button>
+
       <ReactionBar slug={slug} className={styles.reactions} />
       <hr className={styles.metaHr} />
     </div>
@@ -116,13 +130,43 @@ export function PostPage() {
   const [comments, setComments] = useState<CommentResponse[]>([]);
   const [isError, setIsError] = useState(false);
 
-  // a ref points at the element itself, so no heading id in any post can collide with it
   const commentsRef = useRef<HTMLDivElement>(null);
 
   const jumpToComments = () => {
-    commentsRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+    commentsRef.current?.scrollIntoView({
+      behavior: "smooth",
+      block: "start",
+    });
   };
 
+  // Handle direct URL fragments and hash navigation.
+  useEffect(() => {
+    const scrollToHash = () => {
+      const hash = window.location.hash.slice(1);
+      if (!hash) return;
+
+      requestAnimationFrame(() => {
+        requestAnimationFrame(() => {
+          document
+            .getElementById(decodeURIComponent(hash))
+            ?.scrollIntoView({
+              behavior: "smooth",
+              block: "start",
+            });
+        });
+      });
+    };
+
+    scrollToHash();
+
+    window.addEventListener("hashchange", scrollToHash);
+
+    return () => {
+      window.removeEventListener("hashchange", scrollToHash);
+    };
+  }, [slug]);
+
+  // Fetch comments.
   useEffect(() => {
     async function fetchComments() {
       try {
@@ -170,6 +214,7 @@ export function PostPage() {
       </div>
 
       <hr />
+
       <div ref={commentsRef} className={styles.commentsAnchor}>
         <Comments
           isError={isError}
@@ -185,7 +230,10 @@ export function PostPage() {
                 body={c.body}
                 createdAt={c.createdAt}
               />
-              {i + 1 < comments.length && <hr className={styles.hr} />}
+
+              {i + 1 < comments.length && (
+                <hr className={styles.hr} />
+              )}
             </Fragment>
           ))}
         </Comments>

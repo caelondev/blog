@@ -374,33 +374,64 @@ because they're expressions, `break`, `continue`, and `return` also work as the 
 
 ### block expressions and prop
 
-everything so far has been one expression, like `1 + 1` or a call. sometimes you want to run a few statements, branch around, and end up with a single value. that's a block expression.
+so far, everything we've worked with has been a single expression, like `1 + 1` or a function call. but sometimes a single expression isn't enough. you might need to declare variables, perform some checks, branch into different paths, or even run a loop before arriving at a value.
 
-you name the block with `|label|` and hand a value out of it with `prop |label| value;`:
+that's where block expressions come in.
+
+a block expression executes a sequence of statements and produces a value. you give it a label using `|label|` and hand a value out of it using `prop |label| value;`:
 
 ```iglot
 module main;
 
-fn pick(x :: int) int: {
-  return |a|: {
-    if x == 0: prop |a| 1;
-    prop |a| 2;
-  };
-}
-
 fn main() void: {
-  println#({ pick(0) });   -- 1
-  println#({ pick(3) });   -- 2
+  score ::= 72;
+
+  grade ::= |g|: {
+    if score >= 90: prop |g| "A";
+    if score >= 70: prop |g| "B";
+    prop |g| "C";
+  };
+
+  println#({ grade });   -- B
 }
 ```
 
-the block is labeled `a`, and `prop |a| 1` means "the value of `a` is 1, we're done". the block is a value, so you can just `return` it. if `x` is `0` the first `prop` fires and the block ends with 1. if not, it falls through to the second one and ends with 2.
+unlike a regular block, this one produces a value that can be assigned to a variable. `grade` receives whichever value the block yields.
 
-`prop` is an expression of type `noreturn`, same as `return`, `break` and `continue`. it jumps to the end of the block, so anything after it on that path never runs. it never gives you a value of its own, so it works anywhere a leaving expression does.
+the important part is `prop`. it doesn't behave like an ordinary expression that evaluates and continues to the next statement. instead, it immediately transfers control to the end of the block identified by its label, carrying the supplied value along with it.
+
+in this example, the first condition is false, but the second one is true. `prop |g| "B"` therefore ends the block and makes `"B"` its resulting value. the final `prop` is never reached.
+
+notice that we didn't declare a type for `grade`. without an expected type from its surrounding context, the block infers its type from the first `prop` expression. since the first yielded value is a string, the block produces a `string`. every subsequent `prop` targeting the same block must yield a compatible type.
+
+#### prop is a noreturn expression
+
+`prop` is an expression of type `noreturn`, just like `return`, `break` and `continue`.
+
+this means it doesn't produce a value at the point where it appears. instead, it transfers control somewhere else, making it valid anywhere a diverging expression is allowed.
+
+for example, code following a `prop` on the same execution path is unreachable:
+
+```iglot
+module main;
+
+fn main() void: {
+  result ::= |r|: {
+    prop |r| 42;
+    println#({ "this never runs" });
+  };
+
+  println#({ result });
+}
+```
+
+once `prop |r| 42` executes, control immediately leaves the block. the `println#` inside it is never executed.
+
+this distinction is important: `prop` doesn't exit the function. it only exits the block identified by its label. the function continues executing normally after the block expression produces its value.
 
 #### nesting
 
-blocks nest, and `prop` can target any label around it, not just the closest one. that's the whole reason labels exist:
+blocks can nest, and `prop` can target any enclosing label, not just the innermost one. this is where labels become particularly useful:
 
 ```iglot
 module main;
@@ -408,7 +439,7 @@ module main;
 fn nested(x :: int) int: {
   return |outer|: {
     v ::= |inner|: {
-      if x == 0: prop |outer| 7;   -- leaves both blocks
+      if x == 0: prop |outer| 7;
       prop |inner| 1;
     };
     prop |outer| v + 99;
@@ -421,35 +452,67 @@ fn main() void: {
 }
 ```
 
-`prop |inner| 1` only ends the inner block, so `v` is 1 and the outer block keeps going. `prop |outer| 7` skips right past the inner block and ends the outer one. `v` never gets assigned.
+`prop |inner| 1` only ends the inner block. its value is assigned to `v`, after which execution continues inside the outer block.
 
-#### prop with or_else
+however, `prop |outer| 7` skips the remainder of the inner block and transfers control directly to the end of the outer block. consequently, `v` is never assigned when `x` is zero.
 
-since `prop` is `noreturn`, it can be the right side of [`or_else`](#bailing-out-with-or_else). a `null` ends the block with a fallback right there, and after that line the variable is a plain non-nullable type:
+this allows a nested expression to produce a value for an enclosing block without having to return through every intermediate block.
+
+#### blocks as the right side of or_else
+
+the right side of [`or_else`](#bailing-out-with-or_else) can also be a block expression. this is useful when the fallback requires more than one statement.
+
+the block must produce the unwrapped type expected by `or_else`:
 
 ```iglot
 module main;
 
-fn sum_or_default(a :: string, b :: string) int: {
-  return |r|: {
-    x ::= parse_to_int#(a) or_else prop |r| -1;   -- a isn't a number
-    y ::= parse_to_int#(b) or_else prop |r| -1;   -- b isn't a number
-    prop |r| x + y;
-  };
-}
-
 fn main() void: {
-  println#({ sum_or_default("1", "2") });     -- 3
-  println#({ sum_or_default("1", "nope") });  -- -1
-  println#({ sum_or_default("nope", "2") });  -- -1
+  msg ::= prompt#("number: ");
+
+  n ::= parse_to_int#(msg) or_else |fallback|: {
+    println#({ "not a number, using 10" });
+    prop |fallback| 10;
+  };
+
+  println#({ "n:", n });
 }
 ```
 
-same idea as `or_else return`, except it only leaves the block, not the whole function. the fallback becomes the block's value, and nothing after it has to deal with `null`.
+if parsing succeeds, `n` receives the parsed integer. otherwise, the fallback block executes, prints a message, and yields `10`.
+
+notice that `n` is a plain `int`, not a nullable integer. `or_else` handles the nullable result, while the block provides the fallback value.
+
+#### prop with or_else
+
+since `prop` is `noreturn`, it can also be used directly as the right side of `or_else`:
+
+```iglot
+module main;
+
+fn main() void: {
+  a ::= "1";
+  b ::= "nope";
+
+  total ::= |r|: {
+    x ::= parse_to_int#(a) or_else prop |r| -1;
+    y ::= parse_to_int#(b) or_else prop |r| -1;
+    prop |r| x + y;
+  };
+
+  println#({ total });   -- -1
+}
+```
+
+here, a failed parse immediately ends the block with `-1`. otherwise, execution continues with the unwrapped integer.
+
+this is particularly useful when multiple operations depend on one another. instead of repeatedly checking nullable values or nesting conditionals, you can propagate a fallback value directly out of the block.
+
+the difference from `or_else return` is that `prop` only leaves its designated block. it doesn't terminate the entire function.
 
 #### prop with loops
 
-a loop with no `break` can only be left some other way. if that way is a `prop`, you get a retry loop:
+block expressions can also work with loops. consider a situation where you need to repeatedly ask for input until you receive a valid value:
 
 ```iglot
 module main;
@@ -469,18 +532,24 @@ fn main() void: {
 }
 ```
 
-bad input hits `continue` and asks again. a good number hits `prop` and the block ends with it. there's no `break` in there, so `prop` is the only exit, which is what the block needs to count as yielding.
+invalid input causes `continue` to restart the loop. a negative number does the same. once a valid number is received, `prop |age| n` leaves the block with that number.
+
+there is no `break` in this loop. the block expression is completed through `prop`, which provides its resulting value.
+
+this is another example of how block expressions aren't restricted to simple conditional branches. they can contain arbitrary statements and control flow, provided every possible path satisfies the block's yielding requirements.
 
 #### the rules
 
-- **every path must yield or leave.** each path through the body has to end in `prop`, `return`, `break` or `continue`. if one can reach the closing brace without any of those, you get `block expression can reach its end without yielding a value`.
-- **a block has to yield its own value.** a block that never does `prop |its_own_label|` has nothing to give, so you get `block expression never yields a value`. a `prop` to an outer label doesn't count, that value belongs to the outer block.
-- **the type comes from context.** if there's an expected type (a `return` in a function, a typed declaration), that's the block's type. otherwise it takes the type of its first `prop`, and every later `prop` has to match.
-- **literals adopt the expected type.** in a `double` or `?double` block, `prop |a| 0;` yields a `double`, same as the literal rule from earlier.
-- **`prop` only leaves the block.** unlike `return`, it doesn't exit the function.
-- **labels are unique.** a block can't reuse the label of a block it's inside.
-- **`prop` needs a block.** using it outside one, or with a label that doesn't exist, is an error.
-- **`prop` can't carry `void`.** it has to hand out an actual value.
+block expressions have a few rules worth keeping in mind:
+
+- **every path must yield or leave.** each possible execution path must end in `prop`, `return`, `break` or `continue`. otherwise, the block could reach its closing brace without producing a value, resulting in `block expression can reach its end without yielding a value`.
+- **a block must yield its own value.** a block without a `prop` targeting its own label has nothing to produce, resulting in `block expression never yields a value`. targeting an enclosing block doesn't count.
+- **the type comes from context.** an expected type, such as a typed declaration, function return type, or the right side of `or_else`, determines the block's type. otherwise, it is inferred from the first `prop` targeting that block. subsequent yields must match.
+- **literals adopt the expected type.** if a block is expected to produce a `double` or `?double`, `prop |a| 0;` yields a `double`, following the same literal inference rules discussed earlier.
+- **prop only leaves the block.** unlike `return`, it doesn't exit the function. it transfers control to the end of its designated block.
+- **labels are unique.** a block cannot reuse the label of an enclosing block.
+- **prop needs a block.** using it outside a block expression, or referencing an unknown label, is an error.
+- **prop cannot carry void.** a block expression must produce an actual value.
 
 ## functions
 
