@@ -704,6 +704,35 @@ fn main() void: {
 }
 ```
 
+structs can be imported too. use them as types through the module name, the same way you call functions. say `math.iglot` has this:
+
+```iglot
+-- math.iglot
+module math;
+
+struct Node: {
+  value :: int,
+  next :: ?Node,
+}
+```
+
+then `main.iglot` can use `math.Node` in fields and parameters:
+
+```iglot
+-- main.iglot
+module main;
+
+import math;
+
+struct Tree: {
+  root :: ?math.Node,
+}
+
+fn take(n :: ?math.Node) void: {}
+
+fn main() void: {}
+```
+
 ### nested imports
 
 modules can live in directories. separate each directory and the file with `/`:
@@ -1165,10 +1194,9 @@ things that are coming:
 
 - more loops, so you stop building counters out of `loop` and `break`
 - visibility modifiers, since everything at the top level is importable right now
-- using another module's struct as a type (`math.Vec`)
 
 if you hit a bug or something in the compiler errors confuses you, open an issue. the language is small enough that i'd rather fix a rough edge than document around it.
 
 thanks for reading, and have fun breaking it.
 
-> (P.S. i'll try to keep updating this post everytime theres a new iglot update :3) 
+> (P.S. i'll try to keep updating this post everytime theres a new iglot update :3)
