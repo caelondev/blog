@@ -1171,4 +1171,4 @@ if you hit a bug or something in the compiler errors confuses you, open an issue
 
 thanks for reading, and have fun breaking it.
 
-> (P.S. i'll try to keep updating this post everytime theres a new iglot update :3)
+> (P.S. i'll try to keep updating this post everytime theres a new iglot update :3) 
