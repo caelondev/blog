@@ -18,6 +18,7 @@ i'll explain why it exists first, then we'll get to the code.
    - [primitive types](#primitive-types)
    - [non-primitive types](#non-primitive-types)
 5. [variables](#variables)
+   - [global initialization order](#global-initialization-order)
 6. [literals and operators](#literals-and-operators)
    - [literals](#literals)
    - [arithmetic](#arithmetic)
@@ -39,11 +40,13 @@ i'll explain why it exists first, then we'll get to the code.
    - [nested imports](#nested-imports)
    - [root imports](#root-imports)
    - [aliases](#aliases)
+   - [circular imports](#circular-imports)
    - [module rules](#module-rules)
 10. [arrays](#arrays)
     - [bare braces](#bare-braces)
 11. [structs](#structs)
     - [declaring](#declaring-1)
+    - [recursive structs](#recursive-structs)
     - [creating](#creating)
     - [reading and writing members](#reading-and-writing-members)
 12. [nullables](#nullables)
@@ -262,6 +265,32 @@ fn main() void: {
 ```
 
 it binds tighter than comparisons and looser than arithmetic, so `a or_else b + 1` means `a or_else (b + 1)`. more on it in [nullables](#nullables).
+
+### global initialization order
+
+globals are initialized in dependency order, not the order you write them. this works across files too:
+
+```iglot
+module main;
+
+a ::= b + 1;   -- 3
+b ::= 2;       -- initialized first
+
+fn main() void: {
+  println#({ a });
+}
+```
+
+a global can't depend on itself, directly or through other globals. there's no value to start from, so it's an error:
+
+```iglot
+module main;
+
+x ::= y;
+y ::= x;   -- error
+
+fn main() void: {}
+```
 
 ## control flow
 
@@ -756,17 +785,48 @@ the alias goes on the left and the module on the right, so read it as "`m` is `m
 
 aliases are also how you import two modules that share a last segment (`a/util` and `b/util`), because both would otherwise bind `util`.
 
+### circular imports
+
+modules can import each other. `main` can import `math` while `math` imports `main`, and calls work in both directions:
+
+```iglot
+-- main.iglot
+module main;
+import math;
+
+fn is_odd(n :: int) bool: {
+  if n == 0: return false;
+  return math.is_even(n - 1);
+}
+
+fn main() void: {
+  println#({ is_odd(7) });   -- true
+}
+```
+
+```iglot
+-- math.iglot
+module math;
+import main;
+
+fn is_even(n :: int) bool: {
+  if n == 0: return true;
+  return main.is_odd(n - 1);
+}
+```
+
 ### module rules
 
 - **one file is one module.** `import math;` loads `math.iglot` from the same directory as the importing file, and `import @/math;` loads it from the root.
-- **each module is loaded once.** if two files import the same module, they share it, even if one writes the path as a bare import and the other uses `@/`. its top-level variables are initialized once, before the importing module's own.
+- **each module is loaded once.** if two files import the same module, they share it, even if one writes the path as a bare import and the other uses `@/`. its top-level variables are initialized once.
 - **everything at the top level is importable** (functions, variables and structs). visibility modifiers are planned.
-- **no import cycles.** if `a` imports `b` and `b` imports `a`, the compiler tells you and shows the chain.
+- **import cycles are fine.** see [circular imports](#circular-imports).
+- **a module can't import itself.**
 - **a module is a namespace, not a value.** `x ::= math;` is an error. always use it as `math.something`.
 - **missing names are errors.** `math.nope` tells you the module has no such member, and importing a file that doesn't exist tells you the module can't be found.
 - **two imports can't bind the same name.** alias one of them.
 - **built-ins need no import.** `println#` and friends belong to the compiler, not to any module.
-- **only functions and variables are reachable through a module for now.** using another module's struct as a type (`math.Vec`) isn't supported yet.
+- **imported structs work as types**, like `?math.Vec`.
 
 ## arrays
 
@@ -816,6 +876,32 @@ struct Person: {
   name :: string,
   age :: int,
 }
+
+fn main() void: {}
+```
+
+### recursive structs
+
+structs can refer to themselves or each other, even across files, as long as the chain can end. a nullable field does that:
+
+```iglot
+module main;
+
+struct Node: {
+  value :: int,
+  next :: ?Node,   -- fine, it can be null
+}
+
+fn main() void: {}
+```
+
+if every field in the loop is required, you could never build one, so the compiler rejects it:
+
+```iglot
+module main;
+
+struct A: { b :: B, }
+struct B: { a :: A, }   -- error
 
 fn main() void: {}
 ```
