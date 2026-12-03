@@ -40,6 +40,7 @@ i'll explain why it exists first, then we'll get to the code.
    - [nested imports](#nested-imports)
    - [root imports](#root-imports)
    - [aliases](#aliases)
+   - [visibility](#visibility)
    - [circular imports](#circular-imports)
    - [module rules](#module-rules)
 10. [arrays](#arrays)
@@ -671,7 +672,7 @@ a few rules for it:
 -- math.iglot
 module math;
 
-fn add(a :: int, b :: int) int: {
+pub: fn add(a :: int, b :: int) int: {
   return a + b;
 }
 ```
@@ -710,7 +711,7 @@ structs can be imported too. use them as types through the module name, the same
 -- math.iglot
 module math;
 
-struct Node: {
+pub: struct Node: {
   value :: int,
   next :: ?Node,
 }
@@ -766,7 +767,7 @@ module arithmetic;
 
 import @/utils/printer;   -- always resolves from the root
 
-fn sum_of(a :: int, b :: int) void: {
+pub: fn sum_of(a :: int, b :: int) void: {
   printer.format("sum:", a + b);
 }
 ```
@@ -814,6 +815,58 @@ the alias goes on the left and the module on the right, so read it as "`m` is `m
 
 aliases are also how you import two modules that share a last segment (`a/util` and `b/util`), because both would otherwise bind `util`.
 
+### visibility
+
+everything in a module is private by default. if another file needs something, you say so with `pub:`:
+
+```iglot
+-- math.iglot
+module math;
+
+pub: fn double(n :: int) int: {
+  return helper(n);
+}
+
+-- no pub, so only math can use this
+fn helper(n :: int) int: {
+  return n * 2;
+}
+```
+
+```iglot
+-- main.iglot
+module main;
+
+import math;
+
+fn main() void: {
+  println#({ math.double(5) });   -- 10
+  println#({ math.helper(5) });   -- error: "helper" is a private member of module "math"
+}
+```
+
+you can also give `pub:` a block to make several things public at once:
+
+```iglot
+module shapes;
+
+pub: {
+  struct Node: {
+    value :: int,
+    next :: ?Node,
+  }
+
+  global_flag :: const bool = true;
+}
+```
+
+a few rules:
+
+- `pub:` works on top-level statements.
+- it only goes at the top level, not inside functions.
+- you can't nest a `pub:` inside another `pub:`.
+- private only means private to *other* modules.
+
 ### circular imports
 
 modules can import each other. `main` can import `math` while `math` imports `main`, and calls work in both directions:
@@ -823,7 +876,7 @@ modules can import each other. `main` can import `math` while `math` imports `ma
 module main;
 import math;
 
-fn is_odd(n :: int) bool: {
+pub: fn is_odd(n :: int) bool: {
   if n == 0: return false;
   return math.is_even(n - 1);
 }
@@ -838,7 +891,7 @@ fn main() void: {
 module math;
 import main;
 
-fn is_even(n :: int) bool: {
+pub: fn is_even(n :: int) bool: {
   if n == 0: return true;
   return main.is_odd(n - 1);
 }
@@ -1138,7 +1191,7 @@ a small program using most of what we covered: two modules, a struct, a nullable
 -- math.iglot
 module math;
 
-fn add(a :: int, b :: int) int: {
+pub: fn add(a :: int, b :: int) int: {
   return a + b;
 }
 ```
@@ -1189,11 +1242,6 @@ type `1`, `2`, `3`, then `lol`, and it prints the running total after each numbe
 ## where to go from here
 
 that's the whole language as it stands today. if you want something to keep open while you write code, the cheatsheet has everything above in a denser form. the full tour is in the repo at `docs/tour.md`, and the source is [on codeberg](https://git.caelondev.net/repos/iglot) if you want to see how any of this is built.
-
-things that are coming:
-
-- more loops, so you stop building counters out of `loop` and `break`
-- visibility modifiers, since everything at the top level is importable right now
 
 if you hit a bug or something in the compiler errors confuses you, open an issue. the language is small enough that i'd rather fix a rough edge than document around it.
 
