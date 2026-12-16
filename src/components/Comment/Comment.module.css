@@ -9,12 +9,65 @@
   border-left: 5px solid var(--accent);
 }
 
+.info {
+  display: flex;
+  flex-direction: row;
+  gap: 10px;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 0.4rem;
+}
+
+.who {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.avatarButton {
+  padding: 0;
+  border: 2px solid var(--accent);
+  background: none;
+  border-radius: 50%;
+  cursor: zoom-in;
+  display: flex;
+  flex-shrink: 0;
+}
+
+.avatarButton:hover {
+  border-color: var(--primary);
+}
+
+.avatar {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  display: block;
+  object-fit: cover;
+}
+
 .author {
   font-family: var(--font-mono);
   font-weight: 700;
   font-size: 1rem;
   color: var(--primary);
-  margin-bottom: 0.2rem !important;
+  text-decoration: none;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.author:hover {
+  text-decoration: underline;
+}
+
+.createdAt {
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  color: var(--accent3);
+  text-align: right;
+  flex-shrink: 0;
 }
 
 .body {
@@ -22,16 +75,58 @@
   font-size: 0.9rem;
   color: var(--fg);
   line-height: 1.5;
+  word-break: break-word;
 }
 
-.createdAt {
-  color: var(--accent3);
-  text-align: right;
-}
-
-.info {
+/* lightbox */
+.lightbox {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
   display: flex;
-  flex-direction: row;
-  gap: 10px;
-  justify-content: space-between;
+  align-items: center;
+  justify-content: center;
+  background: rgba(0, 0, 0, 0.8);
+  cursor: zoom-out;
+  padding: 1rem;
+}
+
+.lightboxCard {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  align-items: center;
+  cursor: default;
+}
+
+.lightboxImg {
+  width: min(80vw, 460px);
+  height: auto;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  border: 5px solid var(--accent);
+  object-fit: cover;
+}
+
+.lightboxActions {
+  display: flex;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+
+.lightboxButton {
+  font-family: var(--font-mono);
+  font-size: 0.85rem;
+  color: var(--fg);
+  background: transparent;
+  border: 2px solid var(--accent);
+  padding: 0.3rem 0.8rem;
+  cursor: pointer;
+  text-decoration: none;
+}
+
+.lightboxButton:hover {
+  background: var(--accent);
+  color: var(--bg, #000);
 }
