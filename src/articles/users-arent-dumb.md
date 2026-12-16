@@ -1,5 +1,5 @@
 ---
-title: "users arent dumb, your UI just sucks"
+title: "Users arent dumb, Your UI just sucks"
 date: "2026-07-30"
 excerpt: "a rant about hamburger menus, invisible buttons, and blaming users for bad design"
 tags: ["ux", "design", "frontend", "rant"]

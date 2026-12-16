@@ -1,5 +1,5 @@
 ---
-title: "you know what?! fy!"
+title: "You know what?! FY!!!"
 date: "2026-08-17"
 excerpt: "oh you don't understand? skill issue."
 tags: ["software", "development", "programming", "rant"]

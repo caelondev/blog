@@ -1,5 +1,5 @@
 ---
-title: "TailwindCSS sucks"
+title: "TailwindCSS Sucks"
 date: "2026-07-26"
 excerpt: "unpopular opinion but its not that unpopular"
 tags: ["css", "rant", "frontend"]

@@ -1,5 +1,5 @@
 ---
-title: "hello world"
+title: "Hello, world"
 date: "1970-01-01"
 tags: ["meta"]
 excerpt: "first post."

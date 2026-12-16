@@ -1,5 +1,5 @@
 ---
-title: "Screw you! naughty nut-munchers!"
+title: "Screw you! Naughty Nut-munchers!"
 date: "2026-07-26"
 excerpt: "a love letter to bad robots"
 tags: ["security", "robot", "javascript", "honeypot", "rant"]

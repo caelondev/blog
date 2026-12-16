@@ -1,5 +1,5 @@
 ---
-title: "they become what you think they should be"
+title: "They Become What You Think They Should Be"
 date: "2026-08-06"
 excerpt: "binaries are kewl"
 tags: ["binary", "low-level", "computer-science"]

@@ -1,5 +1,5 @@
 ---
-title: "I can't be THIS popular"
+title: "I can't be THIS popular."
 date: "2026-10-14"
 excerpt: "a crawler ate my entire cloudflare quota and i hosted it a free buffet without knowing"
 tags: ["cloudflare", "workers", "debugging", "crawlers", "rant"]
