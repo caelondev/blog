@@ -7,6 +7,16 @@
     <language>en-us</language>
 
     <item>
+      <title>10: Giving Iglot its own home</title>
+      <link>https://blog.caelondev.net/posts/giving-iglot-its-own-home</link>
+      <guid>https://blog.caelondev.net/posts/giving-iglot-its-own-home</guid>
+      <pubDate>Wed, 16 Dec 2026 00:00:00 GMT</pubDate>
+      <category>iglot</category>
+      <category>programming-languages</category>
+      <category>docs</category>
+      <description>maintaining two versions of the same documentation was getting tiring, so i finally decided to give iglot a proper documentation site.</description>
+    </item>
+    <item>
       <title>09: Intro to the Iglot Programming Language</title>
       <link>https://blog.caelondev.net/posts/intro-to-iglot-programming-language</link>
       <guid>https://blog.caelondev.net/posts/intro-to-iglot-programming-language</guid>
